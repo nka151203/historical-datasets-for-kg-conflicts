@@ -682,7 +682,7 @@ NEWS_RE = re.compile(r"news|press|magazine|báo", re.I)
 BOOK_RE = re.compile(r"book|encyclopedia|sách|bách khoa", re.I)
 WEB_RE = re.compile(r"web|trang", re.I)
 RANK = ("academic", "news", "book", "web", "other")
-CAT_SEP = " | "
+CAT_SEP = ";"          # categories are joined with ";" in one meta.csv cell (names containing ";" are not expected)
 
 
 def ref_class(r):
@@ -706,13 +706,13 @@ def ref_class(r):
 
 META_COLS = [
     "page_id", "lang", "title", "url", "wikidata_id", "description",
-    "revision_id", "revision_timestamp", "revision_user", "revision_comment", "fetched_at",
+    "revision_id", "revision_timestamp", "revision_user", "revision_comment", "fetched_at", "categories",
     "text_chars", "n_words", "n_sections", "max_section_depth",
     "n_refs", "n_ref_mentions", "n_refs_academic", "n_refs_news", "n_refs_book", "n_refs_web", "n_refs_other",
     "n_refs_no_url",
     "n_links", "n_tables", "n_media", "n_categories",
     "infobox_mode", "has_infobox", "n_infoboxes",
-    "schema_version", "json_path", "json_sha256", "categories",
+    "schema_version", "json_path", "json_sha256",
 ]
 # columns that only exist in meta.csv (cannot be recomputed from the JSON) -> kept as-is by --meta-only
 IDENTITY_COLS = {"page_id", "lang", "title", "url", "wikidata_id", "description", "revision_id",
@@ -802,6 +802,14 @@ def migrate(out_dir):
               "revision_timestamp", "revision_user", "revision_comment", "fetched_at", "categories")
     meta_path = os.path.join(out_dir, "meta.csv")
     rows, n, skipped = read_meta(meta_path), 0, 0
+    sep_fixed = 0
+    for row in rows.values():                                      # categories separator " | " -> ";"
+        if " | " in row.get("categories", ""):
+            row["categories"] = CAT_SEP.join(row["categories"].split(" | "))
+            sep_fixed += 1
+    if sep_fixed:
+        write_meta(meta_path, rows)
+        print(f"migrate: categories separator converted in {sep_fixed} rows")
     for f in sorted(glob.glob(os.path.join(out_dir, "articles", "*.json"))):
         doc = json.load(open(f, encoding="utf-8"))
         jp = os.path.relpath(f, out_dir).replace(os.sep, "/")

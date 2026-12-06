@@ -78,10 +78,10 @@ Phải là **tên trang thật**. Chữ hiển thị của link và link đỏ (
 | Nhóm | Cột |
 |---|---|
 | Định danh | `page_id, lang, title, url, wikidata_id, description` |
-| Phiên bản | `revision_id, revision_timestamp, revision_user, revision_comment, fetched_at` |
+| Phiên bản | `revision_id, revision_timestamp, revision_user, revision_comment, fetched_at, categories` |
 | Kích thước | `text_chars, n_words, n_sections, max_section_depth` |
 | Nguồn dẫn | `n_refs, n_ref_mentions, n_refs_{academic,news,book,web,other}, n_refs_no_url` |
-| Khác | `n_links, n_tables, n_media, n_categories, categories` |
+| Khác | `n_links, n_tables, n_media, n_categories` |
 | Infobox | `infobox_mode, has_infobox, n_infoboxes` |
 | Tái lập | `schema_version, json_path, json_sha256` |
 
@@ -89,7 +89,7 @@ Ghi chú:
 - Loại nguồn dẫn: `academic` nếu có `doi/pmid/pmc/arxiv` hoặc là cite journal/conference/thesis; sau đó `news` > `book` > `web` > `other`. Mỗi ref thuộc đúng một loại.
 - Khi chạy không có `--infobox`: `infobox_mode=off`, `has_infobox` và `n_infoboxes` để trống (nghĩa là *chưa trích*, không phải *không có*).
 - `n_words` đếm theo khoảng trắng; `n_links` là số lần xuất hiện của wikilink.
-- `categories`: tất cả category của bài (không tính category ẩn), nối bằng ` | ` trong một ô. Muốn tách: `s.split(" | ")`.
+- `categories`: tất cả category của bài (không tính category ẩn), nối bằng dấu `;` trong một ô. Muốn tách: `s.split(";")`.
 - `meta.csv` mã hoá UTF-8 có BOM, mọi ô đều có dấu nháy kép.
 
 ## Lưu ý
