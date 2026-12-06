@@ -27,7 +27,6 @@ import mwparserfromhell as mw
 import requests
 from mwparserfromhell.nodes import Template, Text
 
-SCHEMA_VERSION = "3"
 UA = "wiki-dataset-research/0.1 (academic research prototype)"
 SEP = "\x01"  # internal list/line separator
 SKIP_SECTIONS = {
@@ -640,7 +639,6 @@ def build_article(lang, title, infobox=False):
         "wikidata_id": page.get("pageprops", {}).get("wikibase_item"),
         "description": (page.get("terms", {}) or {}).get("description", [None])[0],
         "revision_id": rev["revid"], "revision_timestamp": rev["timestamp"],
-        "revision_user": rev.get("user"), "revision_comment": rev.get("comment"),
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "categories": [CAT_NS.sub("", c["title"]).strip() for c in page.get("categories", [])],
     }
@@ -706,51 +704,36 @@ def ref_class(r):
 
 META_COLS = [
     "page_id", "lang", "title", "url", "wikidata_id", "description",
-    "revision_id", "revision_timestamp", "revision_user", "revision_comment", "fetched_at", "categories",
-    "text_chars", "n_words", "n_sections", "max_section_depth",
-    "n_refs", "n_ref_mentions", "n_refs_academic", "n_refs_news", "n_refs_book", "n_refs_web", "n_refs_other",
-    "n_refs_no_url",
-    "n_links", "n_tables", "n_media", "n_categories",
-    "infobox_mode", "has_infobox", "n_infoboxes",
-    "schema_version", "json_path", "json_sha256",
+    "revision_id", "revision_timestamp", "fetched_at", "categories",
+    "text_chars", "n_sections", "n_refs", "n_refs_academic", "n_refs_news", "n_refs_book", "n_refs_web",
+    "n_links", "n_infoboxes", "json_path", "json_sha256",
 ]
 # columns that only exist in meta.csv (cannot be recomputed from the JSON) -> kept as-is by --meta-only
 IDENTITY_COLS = {"page_id", "lang", "title", "url", "wikidata_id", "description", "revision_id",
-                 "revision_timestamp", "revision_user", "revision_comment", "fetched_at",
-                 "n_categories", "categories", "schema_version"}
+                 "revision_timestamp", "fetched_at", "categories"}
 
 
 def identity_row(info):
-    cats = info["categories"]
     return {
         "page_id": info["page_id"], "lang": info["lang"], "title": info["title"],
         "url": f"https://{info['lang']}.wikipedia.org/wiki/{info['title'].replace(' ', '_')}",
         "wikidata_id": info.get("wikidata_id"), "description": info.get("description"),
         "revision_id": info["revision_id"], "revision_timestamp": info["revision_timestamp"],
-        "revision_user": info.get("revision_user"), "revision_comment": info.get("revision_comment"),
-        "fetched_at": info["fetched_at"],
-        "n_categories": len(cats), "categories": CAT_SEP.join(cats), "schema_version": SCHEMA_VERSION,
+        "fetched_at": info["fetched_at"], "categories": CAT_SEP.join(info["categories"]),
     }
 
 
 def stats_row(body, json_path, sha):
     secs, refs, ib = body["sections"], body["refs"], body.get("infoboxes")
-    texts = [re.sub(r"\[ref:\d+\]", "", s["text"]) for s in secs]
     cls = [ref_class(r) for r in refs]
     row = {
-        "text_chars": sum(len(t) for t in texts), "n_words": sum(len(t.split()) for t in texts),
-        "n_sections": len(secs), "max_section_depth": max((s["level"] for s in secs), default=0),
-        "n_refs": len(refs), "n_ref_mentions": sum(len(r["mentions"]) for r in refs),
-        "n_refs_no_url": sum(1 for r in refs if not any(p.get("url") for p in (r.get("parts") or [r]))),
+        "text_chars": sum(len(re.sub(r"\[ref:\d+\]", "", s["text"])) for s in secs),
+        "n_sections": len(secs), "n_refs": len(refs),
         "n_links": sum(l["n"] for s in secs for l in s["links"]),
-        "n_tables": sum(len(s.get("tables", [])) for s in secs),
-        "n_media": sum(len(s.get("media", [])) for s in secs),
-        "infobox_mode": "on" if ib is not None else "off",     # off = infobox not extracted (unknown), not "absent"
-        "has_infobox": (len(ib) > 0) if ib is not None else None,
-        "n_infoboxes": len(ib) if ib is not None else None,
+        "n_infoboxes": len(ib) if ib is not None else None,     # empty = infobox not extracted (no --infobox)
         "json_path": json_path, "json_sha256": sha,
     }
-    for c in RANK:
+    for c in RANK[:4]:                                           # n_refs_other = n_refs - the four below
         row[f"n_refs_{c}"] = cls.count(c)
     return row
 
